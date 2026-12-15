@@ -180,7 +180,7 @@ export default function EvidenceVault() {
 
               <div className="mt-4 flex flex-wrap justify-between gap-2 border-t border-slate-800 pt-3 text-xs text-slate-500">
                 <span>
-                  Confidence: {Math.round(record.confidence * 100)}%
+                  Confidence: {Math.round(Number(record.confidence) * 100)}%
                 </span>
 
                 <span>
