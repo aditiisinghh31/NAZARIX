@@ -51,10 +51,35 @@ class ReviewRequest(BaseModel):
 DETECTION_RULES = {
     "False Urgency": [
         "only 2 minutes left",
+        "ends in",
+        "minutes left",
+        "only for the next",
         "limited time offer",
         "offer expires today",
         "hurry up",
+        "hurry",
         "last chance",
+        "don't miss out",
+        "before the price goes back",
+        "offer may not appear again",
+    ],
+    "Scarcity Pressure": [
+        "only 2 items left",
+        "only 2 left",
+        "limited stock",
+        "low stock",
+        "limited quantities",
+        "while stocks last",
+        "selling fast",
+        "almost sold out",
+    ],
+    "Social Proof Pressure": [
+        "thousands of customers are buying",
+        "thousands of people are buying",
+        "customers are buying right now",
+        "people are buying right now",
+        "other customers also purchased",
+        "customers who viewed this product also purchased",
     ],
     "Basket Sneaking": [
         "added to your basket",
@@ -82,7 +107,6 @@ DETECTION_RULES = {
         "renews automatically",
     ],
 }
-
 
 @app.on_event("startup")
 def startup_event():
