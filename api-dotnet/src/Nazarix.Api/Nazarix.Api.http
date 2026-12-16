@@ -1,0 +1,6 @@
+@Nazarix.Api_HostAddress = http://localhost:5239
+
+GET {{Nazarix.Api_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###
