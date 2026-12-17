@@ -35,6 +35,6 @@ ENV ASPNETCORE_URLS=http://+:8080
 EXPOSE 8080
 
 HEALTHCHECK --interval=15s --timeout=5s --retries=3 --start-period=15s \
-  CMD curl -fsS http://localhost:8080/api/v1/health || exit 1
+  CMD sh -c 'curl -fsS "http://localhost:${PORT:-8080}/api/v1/health" || exit 1'
 
-ENTRYPOINT ["dotnet", "Nazarix.Api.dll"]
+ENTRYPOINT ["sh", "-c", "exec dotnet Nazarix.Api.dll --urls \"http://+:${PORT:-8080}\""]

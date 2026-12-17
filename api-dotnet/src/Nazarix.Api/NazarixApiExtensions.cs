@@ -38,11 +38,15 @@ public static class NazarixApiExtensions
             .GetSection("Cors:AllowedOrigins")
             .Get<string[]>();
 
-        var allowedOrigins = configuredOrigins is { Length: > 0 }
+        var allowedOrigins = (configuredOrigins is { Length: > 0 }
             ? configuredOrigins
             : builder.Environment.IsDevelopment()
                 ? ["http://localhost:4200"]
-                : [];
+                : [])
+            .Select(NormalizeCorsOrigin)
+            .Where(origin => !string.IsNullOrEmpty(origin))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToArray();
 
         builder.Services.AddCors(options =>
         {
@@ -200,5 +204,25 @@ public static class NazarixApiExtensions
         app.MapControllers();
 
         return app;
+    }
+
+    private static string NormalizeCorsOrigin(string origin)
+    {
+        var trimmed = origin?.Trim().TrimEnd('/') ?? string.Empty;
+        if (string.IsNullOrEmpty(trimmed))
+        {
+            return string.Empty;
+        }
+
+        if (trimmed.Contains("://", StringComparison.Ordinal))
+        {
+            return trimmed;
+        }
+
+        var scheme = trimmed.StartsWith("localhost", StringComparison.OrdinalIgnoreCase)
+            || trimmed.StartsWith("127.0.0.1", StringComparison.Ordinal)
+            ? "http"
+            : "https";
+        return $"{scheme}://{trimmed}";
     }
 }

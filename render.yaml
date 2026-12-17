@@ -1,0 +1,44 @@
+services:
+  - type: web
+    name: nazarix-hcl-api
+    runtime: docker
+    plan: free
+    branch: nazarix-hcl
+    rootDir: api-dotnet
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /api/v1/health
+    envVars:
+      - key: ASPNETCORE_ENVIRONMENT
+        value: Production
+      - key: Database__ApplyMigrationsOnStartup
+        value: "true"
+      - key: ConnectionStrings__Nazarix
+        sync: false
+      - key: Jwt__SigningKey
+        generateValue: true
+      - key: AdminSeed__Email
+        value: admin@nazarix.local
+      - key: AdminSeed__Password
+        sync: false
+      - key: AdminSeed__DisplayName
+        value: NAZARIX Admin
+      - key: Cors__AllowedOrigins__0
+        value: https://nazarix-hcl-web.onrender.com
+
+  - type: web
+    name: nazarix-hcl-web
+    runtime: static
+    branch: nazarix-hcl
+    rootDir: web-angular
+    buildCommand: npm ci --include=dev && npm run build:render
+    staticPublishPath: dist/web-angular/browser
+    envVars:
+      - key: NAZARIX_API_BASE_URL
+        fromService:
+          type: web
+          name: nazarix-hcl-api
+          property: host
+    routes:
+      - type: rewrite
+        source: /*
+        destination: /index.html
