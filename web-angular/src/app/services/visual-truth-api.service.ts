@@ -29,6 +29,7 @@ export interface VisualTruthAnalysisResponse {
   workflowNotes: string[];
   capabilities: AnalysisCapability[];
   disclaimer: string;
+  extractedOcrText?: string | null;
 }
 
 @Injectable({ providedIn: 'root' })

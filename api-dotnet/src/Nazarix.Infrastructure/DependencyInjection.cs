@@ -5,6 +5,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Nazarix.Application.Abstractions;
 using Nazarix.Application.Services;
 using Nazarix.Infrastructure.Identity;
+using Nazarix.Infrastructure.Ocr;
 using Nazarix.Infrastructure.Persistence;
 using Nazarix.Infrastructure.Persistence.Repositories;
 using Nazarix.Infrastructure.Reporting;
@@ -53,6 +54,7 @@ public static class DependencyInjection
         services.AddScoped<IJwtTokenService, JwtTokenService>();
         services.AddScoped<IAuthService, AuthService>();
         services.AddScoped<IAdminService, AdminService>();
+        services.AddSingleton<IOcrProvider, TesseractCliOcrProvider>();
         services.AddSingleton<IEvidencePdfReportGenerator, QuestPdfEvidenceReportGenerator>();
 
         return services;

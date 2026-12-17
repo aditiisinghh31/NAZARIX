@@ -1,5 +1,6 @@
 using System.Buffers.Binary;
 using System.Security.Cryptography;
+using Nazarix.Application.Abstractions;
 using Nazarix.Application.DTOs;
 using Nazarix.Application.Exceptions;
 
@@ -8,14 +9,142 @@ namespace Nazarix.Application.Services;
 public interface IVisualTruthService
 {
     VisualTruthAnalysisResponse Analyze(VisualTruthAnalyzeInput input);
+
+    Task<VisualTruthAnalysisResponse> AnalyzeAsync(
+        VisualTruthAnalyzeInput input,
+        CancellationToken cancellationToken = default);
 }
 
-public sealed class VisualTruthService : IVisualTruthService
+public sealed class VisualTruthService(IOcrProvider? ocrProvider = null) : IVisualTruthService
 {
     public const int MaxFileSizeBytes = 5 * 1024 * 1024;
     public const int MaxPromotionalTextLength = 5000;
 
-    private static readonly IReadOnlyList<AnalysisCapabilityDto> ReportedCapabilities =
+    public VisualTruthAnalysisResponse Analyze(VisualTruthAnalyzeInput input)
+        => AnalyzeCore(input, new OcrExtractionResult(
+            Available: false,
+            ExtractedText: string.Empty,
+            EngineNote: "Not available on this host: no OCR engine or external vision AI model is connected, so text inside screenshots is not auto-extracted and image manipulation cannot be inferred automatically."));
+
+    public async Task<VisualTruthAnalysisResponse> AnalyzeAsync(
+        VisualTruthAnalyzeInput input,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(input);
+        ValidateInputEnvelope(input);
+
+        var (format, expectedMime, _, _, _) = InspectBinaryHeader(input.Content);
+        if (format is null)
+        {
+            throw new DomainValidationException("Unsupported or invalid image signature. Upload a valid PNG, JPEG, or WEBP image.");
+        }
+
+        if (!IsDeclaredContentTypeCompatible(input.ContentType, expectedMime))
+        {
+            throw new DomainValidationException($"Declared content type '{input.ContentType}' does not match detected {format} binary signature.");
+        }
+
+        var ocr = ocrProvider is null
+            ? new OcrExtractionResult(
+                Available: false,
+                ExtractedText: string.Empty,
+                EngineNote: "Not available on this host: no OCR engine or external vision AI model is connected, so text inside screenshots is not auto-extracted and image manipulation cannot be inferred automatically.")
+            : await ocrProvider.ExtractTextAsync(input.Content, format, cancellationToken);
+
+        return AnalyzeCore(input, ocr);
+    }
+
+    private static VisualTruthAnalysisResponse AnalyzeCore(
+        VisualTruthAnalyzeInput input,
+        OcrExtractionResult ocr)
+    {
+        ArgumentNullException.ThrowIfNull(input);
+        ValidateInputEnvelope(input);
+
+        var (format, expectedMime, width, height, hasMetadata) = InspectBinaryHeader(input.Content);
+        if (format is null)
+        {
+            throw new DomainValidationException("Unsupported or invalid image signature. Upload a valid PNG, JPEG, or WEBP image.");
+        }
+
+        if (!IsDeclaredContentTypeCompatible(input.ContentType, expectedMime))
+        {
+            throw new DomainValidationException($"Declared content type '{input.ContentType}' does not match detected {format} binary signature.");
+        }
+
+        var sha256 = Convert.ToHexStringLower(SHA256.HashData(input.Content));
+        var safeFileName = Path.GetFileName(string.IsNullOrWhiteSpace(input.FileName) ? "evidence-upload" : input.FileName.Trim());
+        var normalizedCaption = input.PromotionalText?.Trim() ?? string.Empty;
+        var extractedOcrText = ocr.Available && !string.IsNullOrWhiteSpace(ocr.ExtractedText)
+            ? ocr.ExtractedText.Trim()
+            : null;
+
+        var combinedText = string.IsNullOrWhiteSpace(extractedOcrText)
+            ? normalizedCaption
+            : string.IsNullOrWhiteSpace(normalizedCaption)
+                ? extractedOcrText
+                : $"{normalizedCaption}\n{extractedOcrText}";
+
+        var findings = DarkPatternRuleEngine.Analyze(combinedText);
+
+        var notes = new List<string>
+        {
+            $"Validated {format} binary signature ({input.Content.Length:N0} bytes) with SHA-256 {sha256[..12]}...",
+            hasMetadata
+                ? "Embedded metadata markers (EXIF/XMP/tEXt/COM) are present in the image container."
+                : "No embedded EXIF/XMP/tEXt metadata chunks were detected (common for stripped web downloads or browser screenshots)."
+        };
+
+        var resolutionAssessment = AssessResolution(width, height);
+        notes.Add(resolutionAssessment);
+
+        if (ocr.Available)
+        {
+            notes.Add(extractedOcrText is null
+                ? "Tesseract OCR ran on the screenshot but detected no readable promotional text."
+                : $"Tesseract OCR extracted {extractedOcrText.Length} character(s) from the screenshot for pattern evaluation.");
+        }
+
+        if (string.IsNullOrEmpty(combinedText))
+        {
+            notes.Add(ocr.Available
+                ? "No promotional claim text was provided or extracted from the image."
+                : "No promotional claim text was provided. Automated OCR is disabled, so enter visible banner or checkout copy manually to run dark-pattern rule checks.");
+        }
+        else if (findings.Count == 0)
+        {
+            notes.Add("Submitted or extracted promotional claim text matched zero deterministic dark-pattern rules.");
+        }
+        else
+        {
+            notes.Add($"Deterministic claim analysis flagged {findings.Count} potential signal(s) available to save into Evidence Studio.");
+        }
+
+        var capabilities = BuildCapabilities(ocr);
+        var disclaimer = ocr.Available
+            ? "Visual Truth Lens verifies binary file integrity, runs self-hosted Tesseract OCR (English/Hindi), and inspects text with deterministic rules. Pixel-level tampering forensics remain disabled."
+            : "Visual Truth Lens verifies binary file integrity and inspects user-submitted text. Automated OCR and vision AI pixel forensics are not enabled.";
+
+        return new VisualTruthAnalysisResponse(
+            Validated: true,
+            Image: new VisualTruthImageMetadataDto(
+                FileName: safeFileName,
+                DetectedFormat: format,
+                ContentType: expectedMime,
+                FileSizeBytes: input.Content.Length,
+                Sha256: sha256,
+                Width: width,
+                Height: height,
+                HasEmbeddedMetadata: hasMetadata,
+                ResolutionAssessment: resolutionAssessment),
+            Findings: findings,
+            WorkflowNotes: notes,
+            Capabilities: capabilities,
+            Disclaimer: disclaimer,
+            ExtractedOcrText: extractedOcrText);
+    }
+
+    private static IReadOnlyList<AnalysisCapabilityDto> BuildCapabilities(OcrExtractionResult ocr) =>
     [
         new(
             "Binary signature & container validation",
@@ -28,17 +157,19 @@ public sealed class VisualTruthService : IVisualTruthService
         new(
             "Deterministic promotional claim rule matching",
             true,
-            "Runs NAZARIX regex rules against any user-submitted promotional caption or screenshot text and maps matches to saveable Evidence Studio records."),
+            "Runs NAZARIX regex rules against extracted OCR text and user-submitted promotional captions, mapping matches to Evidence Studio records."),
         new(
-            "Automated OCR & vision AI pixel forensics",
+            ocr.Available ? "Self-hosted Tesseract OCR (English & Hindi)" : "Automated OCR & vision AI pixel forensics",
+            ocr.Available,
+            ocr.EngineNote),
+        new(
+            "Vision AI pixel-tampering forensics",
             false,
-            "Not available on this host: no OCR engine or external vision AI model is connected, so text inside screenshots is not auto-extracted and image manipulation cannot be inferred automatically.")
+            "Not enabled: NAZARIX does not infer Photoshop/AI image tampering without dedicated forensic tooling.")
     ];
 
-    public VisualTruthAnalysisResponse Analyze(VisualTruthAnalyzeInput input)
+    private static void ValidateInputEnvelope(VisualTruthAnalyzeInput input)
     {
-        ArgumentNullException.ThrowIfNull(input);
-
         if (input.Content is null || input.Content.Length == 0)
         {
             throw new DomainValidationException("An image file with non-empty content is required.");
@@ -58,63 +189,6 @@ public sealed class VisualTruthService : IVisualTruthService
         {
             throw new DomainValidationException($"Promotional text must not exceed {MaxPromotionalTextLength} characters.");
         }
-
-        var (format, expectedMime, width, height, hasMetadata) = InspectBinaryHeader(input.Content);
-        if (format is null)
-        {
-            throw new DomainValidationException("Unsupported or invalid image signature. Upload a valid PNG, JPEG, or WEBP image.");
-        }
-
-        if (!IsDeclaredContentTypeCompatible(input.ContentType, expectedMime))
-        {
-            throw new DomainValidationException($"Declared content type '{input.ContentType}' does not match detected {format} binary signature.");
-        }
-
-        var sha256 = Convert.ToHexStringLower(SHA256.HashData(input.Content));
-        var safeFileName = Path.GetFileName(string.IsNullOrWhiteSpace(input.FileName) ? "evidence-upload" : input.FileName.Trim());
-        var normalizedText = input.PromotionalText?.Trim() ?? string.Empty;
-        var findings = DarkPatternRuleEngine.Analyze(normalizedText);
-
-        var notes = new List<string>
-        {
-            $"Validated {format} binary signature ({input.Content.Length:N0} bytes) with SHA-256 {sha256[..12]}...",
-            hasMetadata
-                ? "Embedded metadata markers (EXIF/XMP/tEXt/COM) are present in the image container."
-                : "No embedded EXIF/XMP/tEXt metadata chunks were detected (common for stripped web downloads or browser screenshots)."
-        };
-
-        var resolutionAssessment = AssessResolution(width, height);
-        notes.Add(resolutionAssessment);
-
-        if (string.IsNullOrEmpty(normalizedText))
-        {
-            notes.Add("No promotional claim text was provided. Automated OCR is disabled, so enter visible banner or checkout copy manually to run dark-pattern rule checks.");
-        }
-        else if (findings.Count == 0)
-        {
-            notes.Add("Submitted promotional claim text matched zero deterministic dark-pattern rules.");
-        }
-        else
-        {
-            notes.Add($"Deterministic claim analysis flagged {findings.Count} potential signal(s) available to save into Evidence Studio.");
-        }
-
-        return new VisualTruthAnalysisResponse(
-            Validated: true,
-            Image: new VisualTruthImageMetadataDto(
-                FileName: safeFileName,
-                DetectedFormat: format,
-                ContentType: expectedMime,
-                FileSizeBytes: input.Content.Length,
-                Sha256: sha256,
-                Width: width,
-                Height: height,
-                HasEmbeddedMetadata: hasMetadata,
-                ResolutionAssessment: resolutionAssessment),
-            Findings: findings,
-            WorkflowNotes: notes,
-            Capabilities: ReportedCapabilities,
-            Disclaimer: "Visual Truth Lens verifies binary file integrity and inspects user-submitted text. Automated OCR and vision AI pixel forensics are not enabled.");
     }
 
     private static bool IsValidHttpUrl(string value)
@@ -240,7 +314,7 @@ public sealed class VisualTruthService : IVisualTruthService
             }
 
             var marker = bytes[offset++];
-            if (marker == 0xD9 || marker == 0xDA) // EOI / SOS
+            if (marker == 0xD9 || marker == 0xDA)
             {
                 break;
             }
@@ -261,7 +335,7 @@ public sealed class VisualTruthService : IVisualTruthService
                 break;
             }
 
-            if (marker is 0xE1 or 0xED or 0xFE) // APP1 EXIF/XMP, APP13, COM
+            if (marker is 0xE1 or 0xED or 0xFE)
             {
                 hasMetadata = true;
             }
@@ -299,7 +373,6 @@ public sealed class VisualTruthService : IVisualTruthService
 
             if (chunkId == "VP8 " && width is null && payloadOffset + 10 <= bytes.Length)
             {
-                // Bitstream frame tag followed by 0x9D 0x01 0x2A sync code at payload+3..5
                 if (bytes[payloadOffset + 3] == 0x9D && bytes[payloadOffset + 4] == 0x01 && bytes[payloadOffset + 5] == 0x2A)
                 {
                     width = BinaryPrimitives.ReadUInt16LittleEndian(bytes.AsSpan(payloadOffset + 6, 2)) & 0x3FFF;
@@ -316,7 +389,7 @@ public sealed class VisualTruthService : IVisualTruthService
             {
                 width = 1 + (bytes[payloadOffset + 4] | (bytes[payloadOffset + 5] << 8) | (bytes[payloadOffset + 6] << 16));
                 height = 1 + (bytes[payloadOffset + 7] | (bytes[payloadOffset + 8] << 8) | (bytes[payloadOffset + 9] << 16));
-                if ((bytes[payloadOffset] & 0x0C) != 0) // EXIF (0x08) or XMP (0x04) flag
+                if ((bytes[payloadOffset] & 0x0C) != 0)
                 {
                     hasMetadata = true;
                 }

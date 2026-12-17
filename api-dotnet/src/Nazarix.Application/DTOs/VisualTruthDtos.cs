@@ -38,4 +38,5 @@ public sealed record VisualTruthAnalysisResponse(
     IReadOnlyList<DetectedSignalDto> Findings,
     IReadOnlyList<string> WorkflowNotes,
     IReadOnlyList<AnalysisCapabilityDto> Capabilities,
-    string Disclaimer);
+    string Disclaimer,
+    string? ExtractedOcrText = null);

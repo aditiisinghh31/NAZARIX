@@ -3,10 +3,12 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Nazarix.Application.DTOs;
 using Nazarix.Domain;
 using Nazarix.Infrastructure.Identity;
+using Nazarix.Infrastructure.Persistence;
 
 namespace Nazarix.IntegrationTests;
 
@@ -133,5 +135,39 @@ public sealed class AdminApiIntegrationTests
         Assert.Equal(1350m, sim.ImmediateCheckoutTotal);
         Assert.Equal(450m, sim.PotentialSavings);
         Assert.Equal(1200m, sim.WhatIfAdjustedTotal);
+    }
+
+    [Fact]
+    public async Task ApplyStartupDatabaseTasksAsync_WhenAdminSeedConfigured_BootstrapsAdminAccountIdempotently()
+    {
+        await using var factory = new NazarixWebApplicationFactory();
+        var config = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["Database:ApplyMigrationsOnStartup"] = "false",
+                ["AdminSeed:Email"] = "seeded-admin@example.com",
+                ["AdminSeed:Password"] = "SeededAdmin!Pass1",
+                ["AdminSeed:DisplayName"] = "Seeded Admin"
+            })
+            .Build();
+
+        await factory.Services.ApplyStartupDatabaseTasksAsync(config);
+        // Second invocation must be idempotent
+        await factory.Services.ApplyStartupDatabaseTasksAsync(config);
+
+        using var client = factory.CreateClient();
+        var loginResp = await client.PostAsJsonAsync("/api/v1/auth/login", new LoginRequest
+        {
+            Email = "seeded-admin@example.com",
+            Password = "SeededAdmin!Pass1"
+        });
+        Assert.Equal(HttpStatusCode.OK, loginResp.StatusCode);
+        var auth = await loginResp.Content.ReadFromJsonAsync<AuthResponse>(JsonOptions);
+        Assert.NotNull(auth);
+        Assert.Contains(Roles.Admin, auth.User.Roles);
+
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", auth.AccessToken);
+        var overviewResp = await client.GetAsync("/api/v1/admin/overview");
+        Assert.Equal(HttpStatusCode.OK, overviewResp.StatusCode);
     }
 }

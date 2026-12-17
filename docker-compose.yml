@@ -12,6 +12,10 @@ services:
       ConnectionStrings__Nazarix: "${ConnectionStrings__Nazarix:?Set ConnectionStrings__Nazarix in environment or .env}"
       Jwt__SigningKey: "${Jwt__SigningKey:?Set Jwt__SigningKey (32+ chars) in environment or .env}"
       Cors__AllowedOrigins__0: "${NAZARIX_FRONTEND_ORIGIN:-http://localhost:8080}"
+      Database__ApplyMigrationsOnStartup: "${NAZARIX_APPLY_MIGRATIONS:-true}"
+      AdminSeed__Email: "${AdminSeed__Email:-}"
+      AdminSeed__Password: "${AdminSeed__Password:-}"
+      AdminSeed__DisplayName: "${AdminSeed__DisplayName:-NAZARIX Admin}"
     ports:
       - "5239:8080"
 

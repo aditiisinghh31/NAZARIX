@@ -101,7 +101,7 @@ const MAX_UPLOAD_BYTES = 5 * 1024 * 1024;
         }
 
         <label class="field-label" for="promotionalText">
-          VISIBLE PROMOTIONAL CLAIM OR CAPTION TEXT (OPTIONAL — NO OCR ACTIVE)
+          VISIBLE PROMOTIONAL CLAIM OR CAPTION TEXT (OPTIONAL — COMBINED WITH OCR WHEN AVAILABLE)
         </label>
         <textarea
           id="promotionalText"
@@ -112,10 +112,10 @@ const MAX_UPLOAD_BYTES = 5 * 1024 * 1024;
           placeholder="Optional: paste visible text shown in the screenshot (e.g., Only 2 items left! Offer ends in 5 minutes.)"></textarea>
 
         <div class="example-hint">
-          <span>!</span>
+          <span>ℹ</span>
           <p>
-            <strong>Honest limitation:</strong>
-            Automated OCR and vision-AI tampering models are not enabled on this host. Text inside screenshots must be transcribed above to run pattern checks.
+            <strong>OCR & Verification Note:</strong>
+            When Tesseract OCR (English/Hindi) is available on the host (e.g. Docker container), screenshot text is extracted automatically and combined with any caption above. Vision-AI pixel tampering remains disabled.
           </p>
         </div>
 
@@ -237,6 +237,13 @@ const MAX_UPLOAD_BYTES = 5 * 1024 * 1024;
             }
           </ul>
         </div>
+
+        @if (report.extractedOcrText) {
+          <div class="evidence-context mt-3">
+            <span>EXTRACTED SCREENSHOT OCR TEXT (TESSERACT)</span>
+            <pre class="mb-0 mt-1 small text-light" style="white-space: pre-wrap;">{{ report.extractedOcrText }}</pre>
+          </div>
+        }
 
         @if (evidenceState.saveError()) {
           <div class="api-error-banner" role="alert">

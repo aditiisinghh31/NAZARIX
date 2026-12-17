@@ -52,12 +52,14 @@ public sealed class VisualTruthController(
 
         try
         {
-            var result = visualTruthService.Analyze(new VisualTruthAnalyzeInput(
-                FileName: image.FileName,
-                ContentType: image.ContentType,
-                Content: bytes,
-                PageUrl: pageUrl,
-                PromotionalText: promotionalText));
+            var result = await visualTruthService.AnalyzeAsync(
+                new VisualTruthAnalyzeInput(
+                    FileName: image.FileName,
+                    ContentType: image.ContentType,
+                    Content: bytes,
+                    PageUrl: pageUrl,
+                    PromotionalText: promotionalText),
+                cancellationToken);
 
             logger.LogInformation(
                 "Visual truth analysis completed ({Format}, {Bytes} bytes, Findings: {FindingsCount}, Sha256Prefix: {ShaPrefix})",

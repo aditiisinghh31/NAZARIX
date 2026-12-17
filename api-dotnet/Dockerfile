@@ -13,12 +13,17 @@ RUN dotnet restore src/Nazarix.Api/Nazarix.Api.csproj
 COPY src/ src/
 RUN dotnet publish src/Nazarix.Api/Nazarix.Api.csproj -c Release -o /app/publish --no-restore
 
-# Runtime stage (includes Noto Devanagari fonts for Hindi QuestPDF rendering)
+# Runtime stage (includes Noto Devanagari fonts for Hindi PDFs + Tesseract OCR eng/hin)
 FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS runtime
 WORKDIR /app
 
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends fonts-noto-core curl \
+    && apt-get install -y --no-install-recommends \
+        fonts-noto-core \
+        tesseract-ocr \
+        tesseract-ocr-eng \
+        tesseract-ocr-hin \
+        curl \
     && rm -rf /var/lib/apt/lists/*
 
 COPY --from=build /app/publish .

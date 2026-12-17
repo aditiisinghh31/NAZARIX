@@ -1,3 +1,4 @@
+using Nazarix.Application.Abstractions;
 using Nazarix.Application.DTOs;
 using Nazarix.Application.Exceptions;
 using Nazarix.Application.Services;
@@ -71,5 +72,35 @@ public sealed class VisualTruthServiceTests
 
         Assert.Throws<DomainValidationException>(() => _service.Analyze(
             new VisualTruthAnalyzeInput("mismatch.png", "image/jpeg", CreateMinimalPng(400, 200))));
+    }
+
+    [Fact]
+    public async Task AnalyzeAsync_WhenOcrExtractsDarkPatternText_DetectsSignalsAndMarksOcrAvailable()
+    {
+        var ocrService = new VisualTruthService(new StubOcrProvider(
+            new OcrExtractionResult(
+                Available: true,
+                ExtractedText: "Hurry! Only 2 items left and a convenience fee applies.",
+                EngineNote: "Stubbed Tesseract eng+hin")));
+
+        var result = await ocrService.AnalyzeAsync(new VisualTruthAnalyzeInput(
+            FileName: "screenshot.png",
+            ContentType: "image/png",
+            Content: CreateMinimalPng(800, 600)));
+
+        Assert.True(result.Validated);
+        Assert.Equal("Hurry! Only 2 items left and a convenience fee applies.", result.ExtractedOcrText);
+        Assert.Contains(result.Findings, f => f.RuleId == "SCA-001");
+        Assert.Contains(result.Findings, f => f.RuleId == "CHG-001");
+        Assert.Contains(result.Capabilities, c => c.Available && c.Capability.Contains("Tesseract OCR", StringComparison.OrdinalIgnoreCase));
+    }
+
+    private sealed class StubOcrProvider(OcrExtractionResult result) : IOcrProvider
+    {
+        public Task<OcrExtractionResult> ExtractTextAsync(
+            byte[] imageBytes,
+            string detectedFormat,
+            CancellationToken cancellationToken = default)
+            => Task.FromResult(result);
     }
 }
