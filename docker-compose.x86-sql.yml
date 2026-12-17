@@ -1,0 +1,33 @@
+# Overlay adding Microsoft SQL Server 2022 container (native x86-64 CI/Linux or Rosetta 2 on Mac)
+# Usage: docker compose -f docker-compose.yml -f docker-compose.x86-sql.yml up -d --build
+services:
+  sqlserver:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    platform: linux/amd64
+    container_name: nazarix-sqlserver
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_SA_PASSWORD: "${NAZARIX_SQL_PASSWORD:?Set NAZARIX_SQL_PASSWORD in .env}"
+      MSSQL_PID: "Developer"
+    ports:
+      - "127.0.0.1:1433:1433"
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "/opt/mssql-tools18/bin/sqlcmd -S localhost -C -U sa -P \"$$MSSQL_SA_PASSWORD\" -Q \"SELECT 1\" -b -o /dev/null"
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+    volumes:
+      - nazarix_sql_data:/var/opt/mssql
+
+  nazarix-api:
+    depends_on:
+      sqlserver:
+        condition: service_healthy
+
+volumes:
+  nazarix_sql_data:

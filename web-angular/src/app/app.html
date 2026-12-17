@@ -1,0 +1,89 @@
+<a class="skip-link" href="#main-content">Skip to main content</a>
+<div class="app-shell">
+  <aside class="sidebar">
+    <a class="brand" routerLink="/overview">
+      <span class="brand-mark">N</span>
+      <span>
+        <strong>NAZARIX</strong>
+        <small>{{ i18n.t('brand.subtitle') }}</small>
+      </span>
+    </a>
+
+    <div class="side-label">{{ i18n.t('nav.workspace') }}</div>
+
+    <nav class="side-nav" aria-label="Main navigation">
+      @for (item of navItems(); track item.route) {
+        <a
+          class="nav-item text-decoration-none"
+          [routerLink]="item.route"
+          routerLinkActive="active">
+          <span class="nav-icon">{{ item.icon }}</span>
+          <span>{{ i18n.t(item.key) }}</span>
+          @if (item.route === '/scanner') {
+            <span class="nav-tag">{{ i18n.t('nav.coreTag') }}</span>
+          }
+        </a>
+      }
+    </nav>
+
+    <div class="sidebar-bottom">
+      <div class="protection-card">
+        <span class="protection-icon">✳</span>
+        <strong>{{ i18n.t('sidebar.title') }}</strong>
+        <p>{{ i18n.t('sidebar.desc') }}</p>
+      </div>
+      <div class="sidebar-version">NAZARIX · HCL EDITION</div>
+    </div>
+  </aside>
+
+  <main class="main-area">
+    <header class="topbar">
+      <div class="breadcrumb">
+        <span>{{ i18n.t('topbar.workspace') }}</span>
+        <span class="crumb-separator">/</span>
+        <strong>{{ activeSection() }}</strong>
+      </div>
+      <div class="topbar-right">
+        <button
+          type="button"
+          class="secondary-btn"
+          aria-label="Toggle English or Hindi language"
+          (click)="i18n.toggleLanguage()">
+          {{ i18n.isHindi() ? 'English (EN)' : 'हिन्दी (HI)' }}
+        </button>
+        <span
+          class="system-status"
+          [class.offline]="evidenceState.apiStatusLabel() === 'API OFFLINE'"
+          [class.degraded]="evidenceState.apiStatusLabel() === 'API DEGRADED'">
+          <i></i> {{ evidenceState.apiStatusLabel() }}
+        </span>
+        @if (auth.currentUser(); as user) {
+          <span class="user-pill">{{ user.displayName }}</span>
+          <button type="button" class="secondary-btn" (click)="signOut()">
+            {{ i18n.t('nav.signOut') }}
+          </button>
+        } @else {
+          <a routerLink="/login" class="secondary-btn auth-nav-btn">{{ i18n.t('nav.signIn') }}</a>
+          <a routerLink="/register" class="secondary-btn auth-nav-btn">{{ i18n.t('nav.register') }}</a>
+        }
+        <div class="avatar">N</div>
+      </div>
+    </header>
+
+    <section id="main-content" class="dashboard-content" tabindex="-1">
+      <div class="eyebrow">
+        <span></span> {{ i18n.t('topbar.eyebrow') }}
+      </div>
+
+      <router-outlet />
+
+      <footer class="footer">
+        <span>
+          NAZARIX <span class="footer-dot">·</span>
+          {{ i18n.t('footer.tagline') }}
+        </span>
+        <span>{{ i18n.t('footer.right') }}</span>
+      </footer>
+    </section>
+  </main>
+</div>

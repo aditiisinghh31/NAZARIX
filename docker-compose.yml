@@ -1,0 +1,26 @@
+# Apple Silicon (ARM64) compatible full-stack Compose for NAZARIX
+# Connects nazarix-api to Azure SQL or any external Microsoft SQL Server via ConnectionStrings__Nazarix.
+# For x86-64 hosts or local Rosetta SQL Server container, add: -f docker-compose.x86-sql.yml
+services:
+  nazarix-api:
+    build:
+      context: ./api-dotnet
+      dockerfile: Dockerfile
+    container_name: nazarix-api
+    environment:
+      ASPNETCORE_ENVIRONMENT: "${ASPNETCORE_ENVIRONMENT:-Production}"
+      ConnectionStrings__Nazarix: "${ConnectionStrings__Nazarix:?Set ConnectionStrings__Nazarix in environment or .env}"
+      Jwt__SigningKey: "${Jwt__SigningKey:?Set Jwt__SigningKey (32+ chars) in environment or .env}"
+      Cors__AllowedOrigins__0: "${NAZARIX_FRONTEND_ORIGIN:-http://localhost:8080}"
+    ports:
+      - "5239:8080"
+
+  nazarix-web:
+    build:
+      context: ./web-angular
+      dockerfile: Dockerfile
+    container_name: nazarix-web
+    depends_on:
+      - nazarix-api
+    ports:
+      - "8080:8080"

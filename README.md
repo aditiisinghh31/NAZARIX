@@ -96,7 +96,28 @@ uvicorn main:app --reload
 
 The backend will run locally at:
 
-`http://127.0.0.1:8000`
+`http://localhost:8000` (legacy FastAPI) or `http://localhost:5239` (NAZARIX ASP.NET Core 10 API).
+
+## Enterprise Edition (`web-angular` + `api-dotnet`)
+
+The primary HCL-aligned NAZARIX implementation lives in [`web-angular/`](./web-angular/README.md) (Angular 22, TypeScript, Bootstrap 5.3.9, Vitest) and [`api-dotnet/`](./api-dotnet/README.md) (ASP.NET Core 10, Clean Architecture, EF Core SQL Server, ASP.NET Core Identity + JWT, Serilog, xUnit + Moq + `WebApplicationFactory`).
+
+### Six Functional Modules
+
+1. **Smart Shopping Scanner (`/scanner`)** — Scans product/checkout copy for urgency, scarcity, social proof, hidden charges, continuity/subscription traps, and confirm-shaming; authenticated users persist findings to SQL Server.
+2. **Visual Truth Lens (`/visual-truth-lens`)** — Validates uploaded PNG/JPEG/WEBP captures (`<= 5 MB`), computes SHA-256 checksums, extracts image dimensions/metadata markers, runs deterministic claim rules on user-supplied caption copy, and transparently discloses that automated OCR and vision AI pixel forensics are not enabled.
+3. **True Price Simulator (`/price-simulator`)** — Calculates checkout price shifts and percentage increases via `POST /api/v1/price/analyze`.
+4. **Ethical Mirror (`/ethical-mirror`)** — Evaluates merchants across 6 evidence-backed transparency criteria (100 points total), reports a **Decision Clarity Score** and **Verified Criteria Coverage (%)**, cross-references host-linked saved findings for signed-in users, and discloses unavailable external crawling/registry lookups.
+5. **Consumer Guardian (`/consumer-guardian`)** — Aggregates owner-isolated persisted findings into risk posture, category alerts, deduplicated actionable recommendations, and filterable finding history without fabricating guest alerts.
+6. **Evidence & Complaint Studio (`/evidence`)** — Authenticated vault for persisted findings with `rowversion` optimistic concurrency (`409 Conflict` detection), status/severity filtering, and downloadable `.txt` complaint brief and `.json` exports.
+
+### Local Demo Workflow (`web-angular` + `api-dotnet`)
+
+1. Start the ASP.NET Core API from `api-dotnet/` (`dotnet run --project src/Nazarix.Api`, configured with `ConnectionStrings__Nazarix` and `Jwt__SigningKey`).
+2. Start the Angular app from `web-angular/` (`npm start`, open `http://localhost:4200`).
+3. Verify top-bar health indicator reports **API ONLINE** (`GET /api/v1/health`).
+4. Run **Smart Scanner** as a guest with sample checkout copy (`"Only 2 items left! Hurry, a convenience fee applies."`), then click **Sign in to save evidence** to register/log in via `/register` or `/login`.
+5. Save findings from **Smart Scanner** and **Visual Truth Lens**, score the merchant in **Ethical Mirror** with the same storefront URL to see host-linked evidence reflected in the **Decision Clarity Score**, review prioritized alerts in **Consumer Guardian**, and triage/export a complaint brief in **Evidence Studio**.
 
 ### 3. Run the Frontend
 

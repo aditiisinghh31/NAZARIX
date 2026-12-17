@@ -1,6 +1,39 @@
 @Nazarix.Api_HostAddress = http://localhost:5239
 
-GET {{Nazarix.Api_HostAddress}}/weatherforecast/
+### Versioned URI (v1) - Health Check
+GET {{Nazarix.Api_HostAddress}}/api/v1/health
 Accept: application/json
+
+### Backward-compatible unversioned Health Check (defaults to v1.0)
+GET {{Nazarix.Api_HostAddress}}/api/health
+Accept: application/json
+
+### Header-based versioning (X-Api-Version: 1.0)
+GET {{Nazarix.Api_HostAddress}}/api/evidence
+Accept: application/json
+X-Api-Version: 1.0
+
+### Versioned URI (v1) - List Saved Evidence
+GET {{Nazarix.Api_HostAddress}}/api/v1/evidence
+Accept: application/json
+
+### Versioned URI (v1) - Create Saved Evidence
+POST {{Nazarix.Api_HostAddress}}/api/v1/evidence
+Content-Type: application/json
+
+{
+  "evidenceId": "EV-URG-001-0",
+  "ruleId": "URG-001",
+  "category": "Urgency pressure",
+  "severity": "Medium",
+  "evidence": "Hurry",
+  "context": "Hurry! Only 2 items left in stock.",
+  "sourceStart": 0,
+  "sourceEnd": 5,
+  "explanation": "Time-sensitive language may pressure shoppers into making a quick decision without comparing alternatives.",
+  "recommendation": "Check whether the deadline is genuine and whether the offer changes after it expires.",
+  "pageUrl": "https://example.com/product",
+  "reviewStatus": "Needs Review"
+}
 
 ###
