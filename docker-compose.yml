@@ -12,12 +12,19 @@ services:
       ConnectionStrings__Nazarix: "${ConnectionStrings__Nazarix:?Set ConnectionStrings__Nazarix in environment or .env}"
       Jwt__SigningKey: "${Jwt__SigningKey:?Set Jwt__SigningKey (32+ chars) in environment or .env}"
       Cors__AllowedOrigins__0: "${NAZARIX_FRONTEND_ORIGIN:-http://localhost:8080}"
+      Cors__AllowedOrigins__1: "${NAZARIX_DEV_ORIGIN:-http://localhost:4200}"
+      Http__TrustReverseProxyHeaders: "true"
+      Http__RequireHttpsRedirection: "${NAZARIX_REQUIRE_HTTPS:-false}"
+      Http__EnableHsts: "${NAZARIX_ENABLE_HSTS:-false}"
       Database__ApplyMigrationsOnStartup: "${NAZARIX_APPLY_MIGRATIONS:-true}"
       AdminSeed__Email: "${AdminSeed__Email:-}"
       AdminSeed__Password: "${AdminSeed__Password:-}"
       AdminSeed__DisplayName: "${AdminSeed__DisplayName:-NAZARIX Admin}"
     ports:
       - "5239:8080"
+    networks:
+      - nazarix_network
+    restart: unless-stopped
 
   nazarix-web:
     build:
@@ -25,6 +32,14 @@ services:
       dockerfile: Dockerfile
     container_name: nazarix-web
     depends_on:
-      - nazarix-api
+      nazarix-api:
+        condition: service_healthy
     ports:
       - "8080:8080"
+    networks:
+      - nazarix_network
+    restart: unless-stopped
+
+networks:
+  nazarix_network:
+    driver: bridge

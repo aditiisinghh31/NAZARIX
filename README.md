@@ -119,6 +119,19 @@ The primary HCL-aligned NAZARIX implementation lives in [`web-angular/`](./web-a
 4. Run **Smart Scanner** as a guest with sample checkout copy (`"Only 2 items left! Hurry, a convenience fee applies."`), then click **Sign in to save evidence** to register/log in via `/register` or `/login`.
 5. Save findings from **Smart Scanner** and **Visual Truth Lens**, score the merchant in **Ethical Mirror** with the same storefront URL to see host-linked evidence reflected in the **Decision Clarity Score**, review prioritized alerts in **Consumer Guardian**, and triage/export a complaint brief in **Evidence Studio**.
 
+### Docker Compose, CI/CD & Cloud Docs
+
+- **Root Environment Template:** [`.env.example`](./.env.example)
+- **Container Stack (Apple Silicon / External SQL):** [`docker-compose.yml`](./docker-compose.yml)
+- **Container Stack + Local SQL Server 2022 (`x86-64` / Rosetta):**
+  ```bash
+  cp .env.example .env
+  docker compose -f docker-compose.yml -f docker-compose.x86-sql.yml up -d --build
+  ```
+- **CI/CD Workflows:** [`.github/workflows/ci.yml`](./.github/workflows/ci.yml) and [`.github/workflows/cd.yml`](./.github/workflows/cd.yml)
+- **Production, Migration & Azure Guide:** [`docs/DEPLOYMENT_AND_CLOUD.md`](./docs/DEPLOYMENT_AND_CLOUD.md)
+- **HCL Syllabus Tracker:** [`docs/HCL_SYLLABUS_TRACKER.md`](./docs/HCL_SYLLABUS_TRACKER.md)
+
 ### 3. Run the Frontend
 
 Open another terminal:

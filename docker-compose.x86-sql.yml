@@ -23,6 +23,9 @@ services:
       start_period: 20s
     volumes:
       - nazarix_sql_data:/var/opt/mssql
+    networks:
+      - nazarix_network
+    restart: unless-stopped
 
   nazarix-api:
     depends_on:

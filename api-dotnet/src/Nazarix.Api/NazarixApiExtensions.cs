@@ -4,6 +4,7 @@ using System.Security.Claims;
 using System.Text;
 using Asp.Versioning;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.IdentityModel.Tokens;
 using Nazarix.Api.Middleware;
 using Nazarix.Application.Services;
@@ -139,6 +140,17 @@ public static class NazarixApiExtensions
 
     public static WebApplication UseNazarixApi(this WebApplication app)
     {
+        if (app.Configuration.GetValue("Http:TrustReverseProxyHeaders", true))
+        {
+            var forwardedOptions = new ForwardedHeadersOptions
+            {
+                ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto
+            };
+            forwardedOptions.KnownIPNetworks.Clear();
+            forwardedOptions.KnownProxies.Clear();
+            app.UseForwardedHeaders(forwardedOptions);
+        }
+
         app.UseMiddleware<CorrelationIdMiddleware>();
         app.UseMiddleware<SecurityHeadersMiddleware>();
         app.UseExceptionHandler();
@@ -170,7 +182,15 @@ public static class NazarixApiExtensions
         }
         else
         {
-            app.UseHttpsRedirection();
+            if (app.Configuration.GetValue("Http:EnableHsts", false))
+            {
+                app.UseHsts();
+            }
+
+            if (app.Configuration.GetValue("Http:RequireHttpsRedirection", false))
+            {
+                app.UseHttpsRedirection();
+            }
         }
 
         app.UseStatusCodePages();

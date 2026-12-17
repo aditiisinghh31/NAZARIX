@@ -62,6 +62,15 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Validate Docker Compose configurations
+        env:
+          ConnectionStrings__Nazarix: "Server=sqlserver,1433;Database=Nazarix;User Id=sa;Password=CiOnly!Pass1;"
+          Jwt__SigningKey: "CiOnlyValidationSigningKeyAtLeast32Bytes!"
+          NAZARIX_SQL_PASSWORD: "CiOnly!Pass1"
+        run: |
+          docker compose -f docker-compose.yml config -q
+          docker compose -f docker-compose.yml -f docker-compose.x86-sql.yml config -q
+
       - name: Build api-dotnet image
         run: docker build -t nazarix-api:ci ./api-dotnet
 
